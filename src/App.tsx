@@ -1,6 +1,5 @@
 import{useState,useRef}from'react'
-  type Method="GET"|"POST"|"PUT"|"PATCH"|"DELETE"
-  interface Header{key:string;value:string}
+  import{buildHeaders,formatResponseBody,prependHistory,shouldSendBody,statusColor,type Header,type Method}from'./lib/request'
   interface Req{method:Method;url:string;body:string;headers:Header[];ts:number;status:number;time:number}
   const MC:{[m in Method]:string}={GET:"#22c55e",POST:"#0ea5e9",PUT:"#f59e0b",PATCH:"#a855f7",DELETE:"#ef4444"}
   export default function App(){
@@ -18,25 +17,22 @@ import{useState,useRef}from'react'
       abortRef.current?.abort();abortRef.current=new AbortController()
       setLoading(true);setTab("response");const t0=Date.now()
       try{
-        const h:HeadersInit={}
-        headers.filter(h2=>h2.key&&h2.value).forEach(h2=>{h[h2.key]=h2.value})
+        const h:HeadersInit=buildHeaders(headers)
         const opts:RequestInit={method,headers:h,signal:abortRef.current.signal}
-        if(body&&method!=="GET")opts.body=body
+        if(shouldSendBody(method,body))opts.body=body
         const res=await fetch(url,opts)
         const elapsed=Date.now()-t0
         const respHeaders:Record<string,string>={}
         res.headers.forEach((v,k)=>{respHeaders[k]=v})
         const text=await res.text()
-        let pretty=text
-        try{pretty=JSON.stringify(JSON.parse(text),null,2)}catch{}
+        const pretty=formatResponseBody(text)
         setResponse({status:res.status,body:pretty,headers:respHeaders,time:elapsed})
-        setHistory(h3=>[{method,url,body,headers,ts:Date.now(),status:res.status,time:elapsed},...h3.slice(0,9)])
+        setHistory(h3=>prependHistory(h3,{method,url,body,headers,ts:Date.now(),status:res.status,time:elapsed}))
       }catch(e){if((e as Error).name!=="AbortError"){setResponse({status:0,body:"Error: "+(e as Error).message,headers:{},time:Date.now()-t0})}}
       setLoading(false)
     }
     const addHeader=()=>setHeaders(h=>[...h,{key:"",value:""}])
     const upd=(i:number,k:"key"|"value",v:string)=>setHeaders(h=>h.map((x,j)=>j===i?{...x,[k]:v}:x))
-    const SC=(s:number)=>s>=200&&s<300?"#22c55e":s>=300&&s<400?"#f59e0b":s>=400?"#ef4444":"#94a3b8"
     return(
       <div style={{minHeight:"100vh",fontFamily:"Inter,system-ui,sans-serif",color:"#e2e8f0",padding:"2rem"}}>
         <div style={{maxWidth:1000,margin:"0 auto"}}>
@@ -68,7 +64,7 @@ import{useState,useRef}from'react'
           {tab==="response"&&response&&(
             <div style={{background:"#111827",border:"1px solid #1e293b",borderRadius:8,overflow:"hidden"}}>
               <div style={{display:"flex",gap:"1rem",alignItems:"center",padding:"0.6rem 1rem",borderBottom:"1px solid #1e293b"}}>
-                <span style={{fontWeight:700,color:SC(response.status),fontSize:"1rem"}}>{response.status||"Error"}</span>
+                <span style={{fontWeight:700,color:statusColor(response.status),fontSize:"1rem"}}>{response.status||"Error"}</span>
                 <span style={{color:"#475569",fontSize:"0.82rem"}}>{response.time}ms</span>
               </div>
               <pre style={{padding:"1rem",margin:0,overflowX:"auto",fontSize:"0.78rem",fontFamily:"JetBrains Mono,monospace",color:"#86efac",lineHeight:1.7,maxHeight:380}}>{response.body}</pre>
