@@ -1,5 +1,6 @@
 import{useState,useRef}from'react'
   import{buildHeaders,formatResponseBody,prependHistory,shouldSendBody,statusColor,type Header,type Method}from'./lib/request'
+  import{buildCurl}from'./lib/curl'
   interface Req{method:Method;url:string;body:string;headers:Header[];ts:number;status:number;time:number}
   const MC:{[m in Method]:string}={GET:"#22c55e",POST:"#0ea5e9",PUT:"#f59e0b",PATCH:"#a855f7",DELETE:"#ef4444"}
   export default function App(){
@@ -9,6 +10,8 @@ import{useState,useRef}from'react'
     const[headers,setHeaders]=useState<Header[]>([{key:"Content-Type",value:"application/json"}])
     const[response,setResponse]=useState<{status:number;body:string;headers:Record<string,string>;time:number}|null>(null)
     const[loading,setLoading]=useState(false)
+    const[includeSecrets,setIncludeSecrets]=useState(false)
+    const[copied,setCopied]=useState<"idle"|"ok"|"error">("idle")
     const[history,setHistory]=useState<Req[]>([])
     const[tab,setTab]=useState<"body"|"headers"|"response">("body")
     const abortRef=useRef<AbortController|null>(null)
@@ -32,6 +35,7 @@ import{useState,useRef}from'react'
       setLoading(false)
     }
     const addHeader=()=>setHeaders(h=>[...h,{key:"",value:""}])
+    const copyCurl=async()=>{try{await navigator.clipboard.writeText(buildCurl({method,url,headers,body},{includeSecrets}));setCopied("ok")}catch{setCopied("error")}setTimeout(()=>setCopied("idle"),2500)}
     const upd=(i:number,k:"key"|"value",v:string)=>setHeaders(h=>h.map((x,j)=>j===i?{...x,[k]:v}:x))
     return(
       <div style={{minHeight:"100vh",fontFamily:"Inter,system-ui,sans-serif",color:"#e2e8f0",padding:"2rem"}}>
@@ -43,7 +47,12 @@ import{useState,useRef}from'react'
           <div style={{display:"flex",gap:"0.75rem",marginBottom:"1rem"}}>
             <input value={url} onChange={e=>setUrl(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send()} placeholder="https://api.example.com/endpoint" style={{flex:1,background:"#111827",border:"1px solid #334155",borderRadius:8,padding:"0.65rem 1rem",color:"#e2e8f0",outline:"none",fontSize:"0.9rem",fontFamily:"JetBrains Mono,monospace"}}/>
             <button onClick={send} disabled={loading} style={{padding:"0.65rem 1.5rem",background:loading?"#1e293b":"#0ea5e9",color:loading?"#475569":"#fff",border:"none",borderRadius:8,cursor:loading?"not-allowed":"pointer",fontWeight:700,fontSize:"0.9rem",minWidth:90}}>{loading?"...":"Send"}</button>
+            <button onClick={copyCurl} disabled={!url.trim()} title="Copy this request as a cURL command (secrets redacted unless opted in)" style={{padding:"0.65rem 1rem",background:copied==="ok"?"#16a34a":copied==="error"?"#dc2626":"#1e293b",color:copied==="idle"?"#e2e8f0":"#fff",border:"1px solid #334155",borderRadius:8,cursor:url.trim()?"pointer":"not-allowed",fontWeight:700,fontSize:"0.9rem",whiteSpace:"nowrap"}}>{copied==="ok"?"✓ Copied":copied==="error"?"Copy failed":"Copy as cURL"}</button>
           </div>
+          <label style={{display:"flex",gap:"0.45rem",alignItems:"center",marginBottom:"1rem",color:"#94a3b8",fontSize:"0.82rem",cursor:"pointer"}}>
+            <input type="checkbox" checked={includeSecrets} onChange={e=>setIncludeSecrets(e.target.checked)}/>
+            Include secret header values in cURL (Authorization / Cookie / X-Api-Key are redacted by default)
+          </label>
           <div style={{display:"flex",gap:"0.5rem",marginBottom:"0.75rem"}}>
             {(["body","headers","response"] as const).map(t=><button key={t} onClick={()=>setTab(t)} style={{padding:"0.3rem 0.9rem",background:tab===t?"#1e40af":"#1e293b",color:tab===t?"#93c5fd":"#94a3b8",border:"none",borderRadius:6,cursor:"pointer",fontWeight:600,fontSize:"0.82rem",textTransform:"capitalize"}}>{t}{t==="response"&&response?(" · "+(response.status||"err")):""}
             </button>)}

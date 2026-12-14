@@ -14,6 +14,11 @@ Lightweight in-browser HTTP client for quick API checks. Send requests and inspe
 - Response status, headers, body, and elapsed time
 - JSON response formatting
 - Sending a new request aborts the one still in flight
+- Copy the current request as a cURL command, with secret headers redacted by default
+
+## Copy as cURL
+
+**Copy as cURL** copies an equivalent shell command (method, URL, headers, and body, with safe shell quoting) for the current request. Values of `Authorization`, `Cookie`, and `X-Api-Key` headers — and secret-looking query parameters such as `api_key` or `token` — are replaced with `<redacted>` by default, so the command is safe to paste into an issue or chat. Tick **Include secret header values in cURL** only when you deliberately want the real values in your clipboard.
 
 ## Run
 
